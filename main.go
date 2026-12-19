@@ -102,16 +102,14 @@ func main() {
 
 	s := newSequencer(maxWeight, os.Stdout, os.Stderr)
 
-	run(s)
-
-	os.Exit(s.GetExitCode())
+	os.Exit(run(s))
 }
 
-func run(s *sequencer) {
+func run(s *sequencer) int {
 	if deref(versionFlag) {
 		printVersion(os.Stdout)
 
-		return
+		return 0
 	}
 
 	if deref(profile) != "" {
@@ -120,6 +118,9 @@ func run(s *sequencer) {
 		f, err := os.Create(*profile)
 		if err != nil {
 			s.AddReport(fmt.Errorf("creating cpu profile: %w", err))
+			<-fdSem
+
+			return s.GetExitCode()
 		}
 
 		defer func() {
@@ -128,12 +129,18 @@ func run(s *sequencer) {
 			<-fdSem
 		}()
 
-		_ = pprof.StartCPUProfile(f)
+		if err := pprof.StartCPUProfile(f); err != nil {
+			s.AddReport(fmt.Errorf("starting cpu profile: %w", err))
+
+			return s.GetExitCode()
+		}
 
 		defer pprof.StopCPUProfile()
 	}
 
 	NewRunner().run(s)
+
+	return s.GetExitCode()
 }
 
 type Runner struct {
@@ -250,7 +257,7 @@ func (r *Runner) processFile(path string, info fs.FileInfo, in io.Reader, rp *re
 	}
 
 	// Do initial, non-line-length-aware formatting
-	result, err := r.extraFormatter.Format(context.Background(), content)
+	result, err := r.extraFormatter.Format(context.Background(), path, content)
 	if err != nil {
 		return err
 	}
@@ -262,7 +269,7 @@ func (r *Runner) processFile(path string, info fs.FileInfo, in io.Reader, rp *re
 
 	if !r.extraFormatter.IsGofmtCompliant() {
 		// Do the final round of non-line-length-aware formatting after we've fixed up the comments
-		result, err = r.extraFormatter.Format(context.Background(), result)
+		result, err = r.extraFormatter.Format(context.Background(), path, result)
 		if err != nil {
 			return err
 		}

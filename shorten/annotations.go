@@ -49,17 +49,24 @@ func (s *Shortener) annotateLongLines(lines []string) ([]string, int) {
 	return annotatedLines, nbLinesToShorten
 }
 
-// removeAnnotations removes all comments added by the annotateLongLines function above.
-func removeAnnotations(content []byte) []byte {
+// removeAnnotations removes shortening annotations and reports whether any were removed.
+func removeAnnotations(content []byte) ([]byte, bool) {
 	var cleanedLines []string
+	var removed bool
 
 	lines := strings.SplitSeq(string(content), "\n")
 
 	for line := range lines {
-		if !annotation.Is(line) {
-			cleanedLines = append(cleanedLines, line)
+		if annotation.Is(line) {
+			removed = true
+			continue
 		}
+		cleanedLines = append(cleanedLines, line)
 	}
 
-	return []byte(strings.Join(cleanedLines, "\n"))
+	if !removed {
+		return content, false
+	}
+
+	return []byte(strings.Join(cleanedLines, "\n")), true
 }

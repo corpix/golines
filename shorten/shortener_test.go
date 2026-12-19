@@ -18,6 +18,14 @@ import (
 
 const testdataDir = "testdata"
 
+func TestShortenerRemovesExistingAnnotations(t *testing.T) {
+	shortener := NewShortener(NewDefaultConfig())
+	src := []byte("package example\n\n//golines:shorten:150\nfunc f() {}\n")
+	result, err := shortener.Process(src)
+	require.NoError(t, err)
+	assert.Equal(t, "package example\n\nfunc f() {}\n", string(result))
+}
+
 // TestShortener verifies the core shortening functionality on the files in the `testdata` directory.
 // To update the expected outputs, run tests with the `REGENERATE_TEST_OUTPUTS` environment variable set to `true`.
 func TestShortener(t *testing.T) {

@@ -165,12 +165,22 @@ func (s *Shortener) Process(content []byte) ([]byte, error) {
 		}
 	}
 
+	// Reparse shortened AST output and any changes made during cleanup.
+	needsFormat := round > 0
 	if !s.config.KeepAnnotations {
-		content = removeAnnotations(content)
+		var removed bool
+		content, removed = removeAnnotations(content)
+		needsFormat = needsFormat || removed
 	}
 
 	if s.commentsShortener != nil {
-		content = s.commentsShortener.Process(content)
+		var shortened bool
+		content, shortened = s.commentsShortener.Process(content)
+		needsFormat = needsFormat || shortened
+	}
+
+	if !needsFormat {
+		return content, nil
 	}
 
 	// Do the final round of non-line-length-aware formatting after we've fixed up the comments

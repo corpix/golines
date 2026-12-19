@@ -22,16 +22,18 @@ type Shortener struct {
 // https://go.dev/doc/comment#syntax
 var directivePattern = regexp.MustCompile(`\s*//(line |extern |export |[a-z0-9]+:[a-z0-9])`)
 
-// Process attempts to shorten long comments in the provided source.
+// Process attempts to shorten long comments in the provided source and reports
+// whether any comments were reflowed.
 //
 // As noted in the repo README,
 // this functionality has some quirks and is disabled by default.
-func (s *Shortener) Process(content []byte) []byte {
+func (s *Shortener) Process(content []byte) ([]byte, bool) {
 	if len(content) == 0 {
-		return content
+		return content, false
 	}
 
 	var cleanedLines []string
+	var shortened bool
 
 	// all words in a contiguous sequence of long comments
 	var words []string
@@ -43,6 +45,7 @@ func (s *Shortener) Process(content []byte) []byte {
 		if Is(line) && !annotation.Is(line) &&
 			!isDirective(line) &&
 			internal.LineLength(line, s.TabLen) > s.MaxLen {
+			shortened = true
 			start := strings.Index(line, "//")
 			prefix = line[0:(start + 2)]
 			trimmedLine := strings.Trim(line[(start+2):], " ")
@@ -90,7 +93,11 @@ func (s *Shortener) Process(content []byte) []byte {
 		}
 	}
 
-	return []byte(strings.Join(cleanedLines, "\n"))
+	if !shortened {
+		return content, false
+	}
+
+	return []byte(strings.Join(cleanedLines, "\n")), true
 }
 
 // Is determines whether the provided line is a non-block comment.

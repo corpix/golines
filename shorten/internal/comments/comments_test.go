@@ -14,7 +14,8 @@ func TestShortener_Process(t *testing.T) {
 	src, err := os.ReadFile("testdata/comments.go")
 	require.NoError(t, err)
 
-	result := cs.Process(src)
+	result, shortened := cs.Process(src)
+	require.True(t, shortened)
 
 	expectedContent, err := os.ReadFile("testdata/comments.go.golden")
 	require.NoError(t, err)
